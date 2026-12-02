@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stave Mug Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style id="page-size"></style>
+<style>
+/* Layout: workshop drafting table. Input rail on the left, live results + print sheets on the right. */
+:root {
+  --bg: #eef1ef;
+  --panel: #fbfcfb;
+  --ink: #1b272b;
+  --muted: #5a686c;
+  --line: #d3dad7;
+  --accent: #1f6a73;
+  --accent-ink: #ffffff;
+  --warn-bg: #fbeed6;
+  --warn-ink: #7a4a07;
+  --sheet: #ffffff;
+  --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131a1c; --panel: #1b2427; --ink: #e2e9e7; --muted: #95a5a8; --line: #2c3a3e;
+    --accent: #63b5bf; --accent-ink: #0d1517; --warn-bg: #3a2c12; --warn-ink: #f2c879; --sheet: #ffffff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131a1c; --panel: #1b2427; --ink: #e2e9e7; --muted: #95a5a8; --line: #2c3a3e;
+  --accent: #63b5bf; --accent-ink: #0d1517; --warn-bg: #3a2c12; --warn-ink: #f2c879; --sheet: #ffffff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; max-width: 1400px; margin: 0 auto 18px; }
+header.top h1 { font: 700 34px/1 var(--font-display); letter-spacing: 0.01em; margin: 0; text-wrap: balance; }
+header.top p { margin: 0; color: var(--muted); max-width: 65ch; }
+.unit-switch { margin-left: auto; display: inline-grid; grid-auto-flow: column; border: 1px solid var(--accent); border-radius: 6px; overflow: hidden; align-self: center; }
+.unit-switch button { border: 0; border-radius: 0; background: var(--panel); color: var(--ink); font-size: 14px; padding: 9px 16px; }
+.unit-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.app { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 20px; max-width: 1400px; margin: 0 auto; align-items: start; }
+@media (max-width: 860px) { .app { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px; min-width: 0; }
+aside.panel { position: sticky; top: env(safe-area-inset-top, 0px); display: grid; gap: 14px; }
+@media (max-width: 860px) { aside.panel { position: static; } }
+.label { font: 600 11px/1.2 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
+legend { padding: 0; margin-bottom: 8px; }
+.field { display: grid; grid-template-columns: 1fr 112px; align-items: center; gap: 8px; }
+.field label { font-weight: 500; }
+.field .unit { color: var(--muted); font-size: 12px; }
+input[type="number"], input[type="text"], select {
+  width: 100%; font: 500 14px var(--font-mono); color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px;
+}
+input[type="text"] { font-family: var(--font-body); }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input:disabled { opacity: 0.55; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label { text-align: center; padding: 6px 4px; cursor: pointer; font-weight: 500; font-size: 13px; }
+.seg input:checked + label { background: var(--accent); color: var(--accent-ink); }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: -2px; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: 600 13px var(--font-body); border-radius: 4px; padding: 7px 12px; cursor: pointer; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-size: 15px; padding: 10px 16px; }
+hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; width: 100%; }
+main { display: grid; gap: 20px; min-width: 0; }
+.warnings { display: grid; gap: 6px; }
+.warn { background: var(--warn-bg); color: var(--warn-ink); border-radius: 4px; padding: 8px 12px; font-weight: 500; }
+.result-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 12px; }
+.result-head h2, .sheets-head h2 { font: 600 24px/1 var(--font-display); margin: 0; }
+.cutlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.cutlist div { background: var(--panel); padding: 10px 12px; display: grid; gap: 2px; }
+.cutlist b { font: 500 18px var(--font-mono); font-variant-numeric: tabular-nums; }
+.cutlist span { font-size: 12px; color: var(--muted); }
+.viewer { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+@media (max-width: 640px) { .viewer { grid-template-columns: minmax(0, 1fr); } }
+.view3d { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; touch-action: none; cursor: grab; }
+/* 3D part colours: wood body, blue-teal bottom; wire colours tuned per theme for contrast on the view background */
+:root { --wire-body: #9a4f12; --wire-bottom: #00709a; --chip-body: #cc945c; --chip-bottom: #3f8fb0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --wire-body: #f5a95b; --wire-bottom: #5fd6f5; } }
+:root[data-theme="dark"] { --wire-body: #f5a95b; --wire-bottom: #5fd6f5; }
+.w-body { stroke: var(--wire-body); }
+.w-bottom { stroke: var(--wire-bottom); }
+.part-modes { display: grid; gap: 6px; margin-bottom: 8px; }
+.part-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.part-name { display: inline-flex; align-items: center; gap: 6px; min-width: 70px; font-weight: 600; font-size: 13px; }
+.chip { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid var(--line); }
+.chip-body { background: var(--chip-body); }
+.chip-bottom { background: var(--chip-bottom); }
+.view-modes { margin: 0; vertical-align: middle; }
+.reset-view { margin: 0; padding: 6px 12px; vertical-align: middle; }
+.view3d:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.view-modes button { font-size: 13px; padding: 6px 14px; }
+.view3d:active { cursor: grabbing; }
+.view3d svg { display: block; width: 100%; height: auto; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.specs { width: 100%; border-collapse: collapse; font-size: 13px; align-self: start; }
+.specs td { padding: 5px 0; border-bottom: 1px solid var(--line); }
+.specs td:last-child { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.sheets-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.print-tip { color: var(--muted); font-size: 13px; max-width: 60ch; margin: 6px 0 0; }
+.pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 14px; }
+.page { background: var(--sheet); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.page-cap { font-size: 12px; color: var(--muted); margin-top: 6px; }
+@media screen { .page svg { display: block; width: 100%; height: auto; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media print {
+  body { background: #fff; padding: 0; }
+  header.top, aside, .result, .sheets-head, .page-cap, .warnings { display: none !important; }
+  .app, main, .pages { display: block; margin: 0; padding: 0; max-width: none; }
+  .panel { border: 0; padding: 0; background: none; }
+  .page { box-shadow: none; break-after: page; overflow: hidden; }
+  .page:last-of-type { break-after: auto; }
+  .page-wrap:last-child .page { break-after: auto; }
+  .page svg { display: block; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Stave Mug Planner</h1>
+  <p>Enter the size of a barrel-style wooden mug and get printable, actual-size templates for every stave, plus a 3D preview.</p>
+</header>
+
+<div class="app">
+  <aside class="panel" aria-label="Mug settings">
+    <div>
+      <div class="label" style="margin-bottom:6px">Start from</div>
+      <div class="presets">
+        <button type="button" data-preset="mug">Mug (3.5 / 4 / 3.5)</button>
+        <button type="button" data-preset="fat">Fat Mug (3.2 / 4 / 3.5)</button>
+      </div>
+    </div>
+    <hr>
+    <form id="form" autocomplete="off">
+      <fieldset>
+        <div class="field"><label for="name">Name</label><input id="name" type="text" value="Barrel Mug"></div>
+        <div>
+          <div class="label" style="margin-bottom:6px">Units</div>
+          <div class="seg" role="radiogroup" aria-label="Units">
+            <input type="radio" name="units" id="u-in" value="in" checked><label for="u-in">imperial (in)</label>
+            <input type="radio" name="units" id="u-mm" value="mm"><label for="u-mm">metric (mm)</label>
+          </div>
+        </div>
+        <div>
+          <div class="label" style="margin-bottom:6px">Diameters are measured</div>
+          <div class="seg" role="radiogroup" aria-label="Diameters are measured">
+            <input type="radio" name="measure" id="m-out" value="outside" checked><label for="m-out">outside</label>
+            <input type="radio" name="measure" id="m-in" value="inside"><label for="m-in">inside</label>
+          </div>
+        </div>
+      </fieldset>
+      <hr style="margin:14px 0">
+      <fieldset>
+        <legend class="label">Shape</legend>
+        <div class="seg" role="radiogroup" aria-label="Mug shape">
+          <input type="radio" name="shape" id="s-barrel" value="barrel" checked><label for="s-barrel">Barrel (curved)</label>
+          <input type="radio" name="shape" id="s-bucket" value="bucket"><label for="s-bucket">Bucket (straight)</label>
+        </div>
+        <div class="field"><label for="dTop">Top (mouth) diameter <span class="unit u"></span></label><input id="dTop" type="number" step="any" min="0" value="3.5"></div>
+        <div class="field" id="midRow"><label for="dMid">Middle diameter <span class="unit u"></span></label><input id="dMid" type="number" step="any" min="0" value="4"></div>
+        <div class="field"><label for="dBot">Bottom diameter <span class="unit u"></span></label><input id="dBot" type="number" step="any" min="0" value="3.5" disabled></div>
+        <label class="check" id="botSameRow"><input id="botSame" type="checkbox" checked> Bottom same as top</label>
+        <div class="field"><label for="H">Height <span class="unit u"></span></label><input id="H" type="number" step="any" min="0" value="5"></div>
+      </fieldset>
+      <hr style="margin:14px 0">
+      <fieldset>
+        <legend class="label">Construction</legend>
+        <div class="field"><label for="n">Number of pieces</label><input id="n" type="number" step="1" min="3" max="48" value="13"></div>
+        <div class="field"><label for="T">Wall thickness <span class="unit u"></span></label><input id="T" type="number" step="any" min="0" value="0.25"></div>
+        <div class="field"><label for="bt">Bottom groove height <span class="unit u"></span></label><input id="bt" type="number" step="any" min="0" value="0.25"></div>
+        <div class="field"><label for="tb">Bottom thickness <span class="unit u"></span></label><input id="tb" type="number" step="any" min="0" value="0.25"></div>
+        <div class="field"><label for="paper">Paper</label>
+          <select id="paper"><option value="letter">Letter</option><option value="a4">A4</option></select></div>
+      </fieldset>
+    </form>
+  </aside>
+
+  <main>
+    <div class="warnings" id="warnings" aria-live="polite"></div>
+
+    <section class="panel result">
+      <div class="result-head"><h2 id="resTitle">Cut list</h2><span class="label" id="resSub"></span></div>
+      <div class="cutlist" id="cutlist"></div>
+      <div class="viewer">
+        <div>
+          <div class="part-modes">
+            <div class="part-row">
+              <span class="part-name"><i class="chip chip-body"></i>Body</span>
+              <div class="unit-switch view-modes" role="group" aria-label="Body display">
+                <button type="button" data-part="body" data-mode="off" aria-pressed="false">Off</button>
+                <button type="button" data-part="body" data-mode="solid" aria-pressed="true">Solid</button>
+                <button type="button" data-part="body" data-mode="mesh" aria-pressed="false">Mesh</button>
+                <button type="button" data-part="body" data-mode="wire" aria-pressed="false">Wireframe</button>
+              </div>
+              <button type="button" id="resetView" class="reset-view">Reset view</button>
+            </div>
+            <div class="part-row">
+              <span class="part-name"><i class="chip chip-bottom"></i>Bottom</span>
+              <div class="unit-switch view-modes" role="group" aria-label="Bottom display">
+                <button type="button" data-part="bottom" data-mode="off" aria-pressed="false">Off</button>
+                <button type="button" data-part="bottom" data-mode="solid" aria-pressed="true">Solid</button>
+                <button type="button" data-part="bottom" data-mode="mesh" aria-pressed="false">Mesh</button>
+                <button type="button" data-part="bottom" data-mode="wire" aria-pressed="false">Wireframe</button>
+              </div>
+            </div>
+          </div>
+          <div class="view3d" id="view3d" tabindex="0" aria-label="3D preview of the finished mug; drag or use the arrow keys to rotate"></div>
+          <div class="hint" id="hint3d">Drag to turn the mug. Seams are drawn before the corners are sanded round.</div>
+        </div>
+        <table class="specs" id="specs"></table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="sheets-head">
+        <div>
+          <h2>Printable plan</h2>
+          <p class="print-tip">Print at <b>100% / Actual size</b> with margins set to <b>None</b>, then measure the 1 in square on the first sheet before cutting. Choose “Save as PDF” as the printer to keep a copy.</p>
+        </div>
+        <button type="button" class="primary" id="printBtn">Print plan</button>
+      </div>
+      <div class="pages" id="pages"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const MM = 25.4;
+const PRESETS = {
+  mug: { name: "Barrel Mug", shape: "barrel", units: "in", measure: "outside", dTop: 3.5, dMid: 4, dBot: 3.5, botSame: true, H: 5, n: 13, T: 0.25, bt: 0.25, tb: 0.25 },
+  fat: { name: "Fat Mug", shape: "barrel", units: "in", measure: "outside", dTop: 3.2, dMid: 4, dBot: 3.5, botSame: false, H: 5, n: 13, T: 0.25, bt: 0.25, tb: 0.25 },
+};
+const LEN_FIELDS = ["dTop", "dMid", "dBot", "H", "T", "bt", "tb"];
+const DEFAULT_VIEW = () => viewMatrix(0.27, 0.42);
+let viewR = null;
+let current = null;
+
+// ---------------------------------------------------------------- inputs
+function units() { return document.querySelector('input[name="units"]:checked').value; }
+function readInputs() {
+  const u = units(), k = u === "mm" ? 1 / MM : 1;
+  const num = id => parseFloat($(id).value);
+  const p = {
+    name: $("name").value.trim() || "Mug", units: u,
+    measure: document.querySelector('input[name="measure"]:checked').value,
+    paper: $("paper").value, n: Math.round(num("n")), botSame: $("botSame").checked,
+    shape: document.querySelector('input[name="shape"]:checked').value,
+  };
+  for (const f of LEN_FIELDS) p[f] = num(f) * k;
+  if (p.shape === "bucket") p.botSame = false;
+  if (p.botSame) p.dBot = p.dTop;
+  return p;
+}
+function writeInputs(s) {
+  $("name").value = s.name;
+  document.getElementById(s.units === "mm" ? "u-mm" : "u-in").checked = true;
+  document.getElementById(s.measure === "inside" ? "m-in" : "m-out").checked = true;
+  $("botSame").checked = !!s.botSame;
+  document.getElementById(s.shape === "bucket" ? "s-bucket" : "s-barrel").checked = true;
+  const k = s.units === "mm" ? MM : 1;
+  for (const f of LEN_FIELDS) $(f).value = +((s[f] ?? 0.25) * k).toFixed(s.units === "mm" ? 2 : 4);
+  $("n").value = s.n;
+  if (s.paper) $("paper").value = s.paper;
+  lastUnits = s.units === "mm" ? "mm" : "in";
+}
+function saveState() {
+  try {
+    const p = readInputs();
+    localStorage.setItem("mugPlanner", JSON.stringify(p));
+  } catch (e) { /* storage unavailable */ }
+}
+function loadState() {
+  try { const s = JSON.parse(localStorage.getItem("mugPlanner")); if (s && s.n) writeInputs(s); } catch (e) { /* ignore */ }
+}
+
+// ---------------------------------------------------------------- geometry (all inches)
+function geometry(p) {
+  const N = p.n, h = p.H / 2, T = p.T;
+  const add = p.measure === "inside" ? T : 0;
+  const bucket = p.shape === "bucket";
+  const rT = p.dTop / 2 + add, rB = p.dBot / 2 + add;
+  const rM = bucket ? (rT + rB) / 2 : p.dMid / 2 + add;
+  const errors = [], warnings = [];
+  if (!(N >= 3 && N <= 48)) errors.push("Number of pieces must be between 3 and 48.");
+  if (!(p.H > 0)) errors.push("Height must be greater than zero.");
+  if (!(T > 0)) errors.push("Wall thickness must be greater than zero.");
+  if (!(rT > 0 && rM > 0 && rB > 0)) errors.push("All diameters must be greater than zero.");
+  if (errors.length) return { errors, warnings };
+
+  const half = rEnd => {
+    const b = rM - rEnd;
+    if (Math.abs(b) < 1e-9) return { b: 0, R: Infinity, len: h };
+    const R = (h * h + b * b) / (2 * Math.abs(b));
+    return { b, R, len: R * Math.asin(Math.min(1, h / R)) };
+  };
+  // bucket: one straight line from bottom to top
+  const cb = bucket ? (2 * h) / Math.hypot(2 * h, rT - rB) : 1;      // cos of the stave's lean
+  const up = bucket ? { b: 0, R: Infinity, len: h / cb } : half(rT);
+  const lo = bucket ? { b: 0, R: Infinity, len: h / cb } : half(rB);
+  if (!bucket && (Math.abs(up.b) >= h || Math.abs(lo.b) >= h))
+    errors.push("The middle diameter is too different from the top or bottom for this height. Make the change in radius smaller than half the height.");
+  if (errors.length) return { errors, warnings };
+
+  const seg = z => (z > 0 ? up : lo);
+  const r = z => { if (bucket) return rB + (rT - rB) * (z + h) / (2 * h); const s = seg(z); return s.b ? rM - Math.sign(s.b) * (s.R - Math.sqrt(s.R * s.R - z * z)) : rM; };
+  const cosA = z => { if (bucket) return cb; const s = seg(z); return s.b ? Math.sqrt(s.R * s.R - z * z) / s.R : 1; };
+  const ri = z => r(z) - T / cosA(z);                       // inside flat distance at height z
+  const zOfS = s => { if (bucket) return s * cb; const g = s > 0 ? up : lo; return g.b ? g.R * Math.sin(s / g.R) : s; };
+  const L = up.len + lo.len;
+  const tan = Math.tan(Math.PI / N);
+  const width = (s, inner) => 2 * (inner ? ri(zOfS(s)) : r(zOfS(s))) * tan;   // s from the middle, + up
+
+  let wMax = 0, blankMin = Infinity, blankMax = -Infinity, riMin = Infinity;
+  const cl = Math.hypot(rT - rB, 2 * h), dr = (rT - rB) / cl, dz = 2 * h / cl;
+  const dist = (R, Z) => (R - rB) * dz - (Z + h) * dr;     // distance from the stave's end-to-end line
+  for (let i = 0; i <= 400; i++) {
+    const s = -lo.len + L * i / 400, z = zOfS(s);
+    wMax = Math.max(wMax, width(s));
+    for (const d of [dist(r(z), z), dist(r(z) - T / cosA(z), z)]) { blankMin = Math.min(blankMin, d); blankMax = Math.max(blankMax, d); }
+    riMin = Math.min(riMin, ri(z));
+  }
+  if (riMin <= 0.05) errors.push("The wall is too thick for these diameters; the inside would close up.");
+  if (!(p.bt >= 0 && p.bt < p.H)) errors.push("Bottom groove height must be between zero and the mug height.");
+  else if (!(p.tb > 0)) errors.push("Bottom thickness must be greater than zero.");
+  else if (!(p.bt + p.tb < p.H)) errors.push("The bottom groove height plus the bottom thickness must be less than the mug height.");
+  if (errors.length) return { errors, warnings };
+
+  // capacity above the bottom disk (inside is an N-sided polygon)
+  let vol = 0; const z0 = -h + p.bt + p.tb, steps = 400;   // above the top of the bottom disk
+  for (let i = 0; i < steps; i++) {
+    const za = z0 + (h - z0) * i / steps, zb = z0 + (h - z0) * (i + 1) / steps;
+    const a = ri((za + zb) / 2);
+    vol += N * a * a * tan * (zb - za);
+  }
+  return {
+    errors, warnings, p, N, h, T, rT, rM, rB, up, lo, L, tan, r, ri, cosA, zOfS, width, wMax, bucket,
+    // barrel with equal top and bottom: the stave follows a single arc
+    symArc: !bucket && up.b !== 0 && Math.abs(up.b - lo.b) < 1e-9,
+    bendIn: up.b > 0 ? up.R - T : up.R + T,
+    lean: Math.acos(cb) * 180 / Math.PI,
+    // leaning staves need a compound bevel: asin(cos(lean) * sin(180/N))
+    bevel: bucket ? Math.asin(cb * Math.sin(Math.PI / N)) * 180 / Math.PI : 180 / N,
+    blank: blankMax - blankMin, vol,
+    wTop: width(up.len), wMid: width(0), wBot: width(-lo.len),
+  };
+}
+
+// ---------------------------------------------------------------- formatting
+function fmtFactory(u) {
+  const len = (x, unit = true) => u === "mm" ? `${(x * MM).toFixed(1)}${unit ? " mm" : ""}` : `${x.toFixed(3)}${unit ? " in" : ""}`;
+  const dim = x => u === "mm" ? `${(x * MM).toFixed(1)} mm` : `${+x.toFixed(3)} in`;
+  return { len, dim };
+}
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// ---------------------------------------------------------------- SVG helpers (units: inches)
+const PT = 1 / 72;
+function T_(x, y, t, o = {}) {
+  const size = (o.size || 9) * PT;
+  const attrs = [`x="${x.toFixed(3)}"`, `y="${y.toFixed(3)}"`, `font-size="${size.toFixed(4)}"`,
+    `font-family="Helvetica, Arial, sans-serif"`, `fill="${o.fill || "#111"}"`];
+  if (o.bold) attrs.push('font-weight="bold"');
+  if (o.anchor) attrs.push(`text-anchor="${o.anchor}"`);
+  if (o.rotate) attrs.push(`transform="rotate(${o.rotate} ${x.toFixed(3)} ${y.toFixed(3)})"`);
+  return `<text ${attrs.join(" ")}>${esc(t)}</text>`;
+}
+function Ln(x1, y1, x2, y2, w = 0.8, dash) {
+  return `<line x1="${x1.toFixed(4)}" y1="${y1.toFixed(4)}" x2="${x2.toFixed(4)}" y2="${y2.toFixed(4)}" stroke="#111" stroke-width="${(w * PT).toFixed(4)}"${dash ? ` stroke-dasharray="${dash.map(d => (d * PT).toFixed(4)).join(" ")}"` : ""}/>`;
+}
+function Poly(pts, w = 1, close = true, dash, fill = "none", stroke = "#111") {
+  const d = pts.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(4)} ${q[1].toFixed(4)}`).join("") + (close ? "Z" : "");
+  return `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${(w * PT).toFixed(4)}" stroke-linejoin="round"${dash ? ` stroke-dasharray="${dash.map(x => (x * PT).toFixed(4)).join(" ")}"` : ""}/>`;
+}
+function dimH(x1, x2, y, label) {
+  const a = 0.06, b = 0.03;
+  return Ln(x1, y, x2, y, 0.4) + Ln(x1, y, x1 + a, y - b, 0.4) + Ln(x1, y, x1 + a, y + b, 0.4) +
+    Ln(x2, y, x2 - a, y - b, 0.4) + Ln(x2, y, x2 - a, y + b, 0.4) + T_((x1 + x2) / 2, y - 0.05, label, { size: 7, anchor: "middle" });
+}
+
+// One face template. yTop = page y of the TOP end. Returns svg string.
+function faceSvg(g, cx, yTop, o = {}) {
+  const k = o.k || 1, n = 120, R = [], Ri = [];   // k < 1: drawn smaller than actual size
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, s = -g.lo.len + g.L * t, y = yTop + k * g.L * (1 - t);
+    R.push([cx + k * g.width(s) / 2, y]);
+    Ri.push([cx + k * g.width(s, true) / 2, y]);
+  }
+  const Lft = R.slice().reverse().map(([x, y]) => [2 * cx - x, y]);
+  let s = Poly(R.concat(Lft), o.w || 1.1);
+  s += Poly(Ri, 0.35, false, [3, 2]) + Poly(Ri.map(([x, y]) => [2 * cx - x, y]), 0.35, false, [3, 2]);
+  s += Ln(cx, yTop + 0.12, cx, yTop + k * g.L - 0.12, 0.25, [6, 2]);
+  const ym = yTop + k * g.up.len;
+  if (o.dims) {   // true sizes written on a scaled piece
+    const F = o.F;
+    s += T_(cx, yTop + 0.36, F.len(g.wTop, false), { size: 5.5, anchor: "middle" });
+    s += T_(cx, yTop + k * g.L - 0.08, F.len(g.wBot, false), { size: 5.5, anchor: "middle" });
+    s += T_(cx + 0.05, ym + 0.75, `length ${F.len(g.L)}`, { size: 6, anchor: "middle", rotate: -90 });
+  }
+  s += Ln(cx - 0.18, ym, cx + 0.18, ym, 0.35);
+  if (o.topLabel) s += T_(cx, yTop + 0.22, "TOP", { size: 6, bold: true, anchor: "middle" });
+  if (o.number != null) s += T_(cx, ym - 0.12, String(o.number), { size: 9, bold: true, anchor: "middle", fill: o.spare ? "#888" : "#111" });
+  if (o.spare) s += T_(cx, ym + 0.2, "spare", { size: 6, anchor: "middle", fill: "#888" });
+  return s;
+}
+
+function paperSize(p) { return p.paper === "a4" ? { W: 8.27, H: 11.69, name: "A4" } : { W: 8.5, H: 11, name: "letter" }; }
+function svgPage(W, H, body) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}in" height="${H}in" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/>${body}</svg>`;
+}
+
+
+// ---------------------------------------------------------------- 3D model
+// Rotation matrices (row-major 3x3). View space: x right, y up, z toward the viewer.
+const matMul = (A, B) => A.map((r, i) => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+const rotX = a => [[1, 0, 0], [0, Math.cos(a), -Math.sin(a)], [0, Math.sin(a), Math.cos(a)]];
+const rotY = a => [[Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]];
+const rotZ = a => [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]];
+// Default camera: turned by phi about the mug's axis, looking down at angle alpha.
+function viewMatrix(phi, alpha) {
+  const ca = Math.cos(alpha), sa = Math.sin(alpha);
+  return matMul([[1, 0, 0], [0, sa, ca], [0, -ca, sa]], rotZ(phi));
+}
+function orthonormalize(R) {
+  const norm = v => { const m = Math.hypot(...v) || 1; return v.map(x => x / m); };
+  const a = norm(R[0]);
+  let b = R[1].map((x, i) => x - a[i] * (a[0] * R[1][0] + a[1] * R[1][1] + a[2] * R[1][2]));
+  b = norm(b);
+  const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  return [a, b, c];
+}
+
+// Closed mesh of the mug in model space (z up). Cached per geometry.
+function mugMesh(g, seg = 28) {
+  if (g._mesh && g._mesh.seg === seg) return g._mesh;
+  const N = g.N, HALF = Math.PI / N, h = g.h, p = g.p;
+  const P = (th, ap, z) => { const rr = ap / Math.cos(HALF); return [rr * Math.cos(th), rr * Math.sin(th), z]; };
+  const cross = (a, b, c) => { const u = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], v = [c[0]-a[0], c[1]-a[1], c[2]-a[2]];
+    const n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]]; const m = Math.hypot(...n) || 1; return n.map(x => x / m); };
+  const faces = [];
+  const face = (pts, ref, kind, tone, edges) => {
+    let n = cross(pts[0], pts[1], pts[2]);
+    if (n[0] * ref[0] + n[1] * ref[1] + n[2] * ref[2] < 0) n = n.map(x => -x);
+    faces.push({ pts, n, kind, tone, edges });
+  };
+  const zs = Array.from({ length: seg + 1 }, (_, i) => -h + 2 * h * i / seg);
+  const zb0 = -h + p.bt + p.tb, zb1 = -h + p.bt;   // top and underside of the bottom disk
+  for (let k = 0; k < N; k++) {
+    const t0 = 2 * Math.PI * k / N - HALF, t1 = t0 + 2 * HALF, tm = (t0 + t1) / 2, tone = k % 2 ? 0.92 : 1;
+    const out = [Math.cos(tm), Math.sin(tm), 0], inw = [-out[0], -out[1], 0];
+    for (let i = 0; i < seg; i++) {
+      const za = zs[i], zb = zs[i + 1];
+      face([P(t0, g.r(za), za), P(t1, g.r(za), za), P(t1, g.r(zb), zb), P(t0, g.r(zb), zb)], out, "outer", tone, [[0, 3], [1, 2]]);
+      face([P(t0, g.ri(za), za), P(t1, g.ri(za), za), P(t1, g.ri(zb), zb), P(t0, g.ri(zb), zb)], inw, "inner", tone, []);
+    }
+    face([P(t0, g.r(h), h), P(t1, g.r(h), h), P(t1, g.ri(h), h), P(t0, g.ri(h), h)], [0, 0, 1], "rim", tone, [[0, 1], [1, 2], [2, 3], [3, 0]]);
+    face([P(t0, g.r(-h), -h), P(t1, g.r(-h), -h), P(t1, g.ri(-h), -h), P(t0, g.ri(-h), -h)], [0, 0, -1], "rim", tone, [[0, 1], [1, 2], [2, 3], [3, 0]]);
+  }
+  const ring = z => Array.from({ length: N }, (_, k) => P(2 * Math.PI * k / N - HALF, g.ri(z), z));
+  const loop = Array.from({ length: N }, (_, k) => [k, (k + 1) % N]);
+  face(ring(zb0), [0, 0, 1], "disk", 1, loop);
+  face(ring(zb1), [0, 0, -1], "disk", 0.9, loop);
+  const rt = ring(zb0), rb = ring(zb1);   // the disk's edge, so its thickness shows
+  for (let k = 0; k < N; k++) {
+    const k2 = (k + 1) % N, tm = 2 * Math.PI * (k + 0.5) / N - HALF;
+    face([rb[k], rb[k2], rt[k2], rt[k]], [Math.cos(tm), Math.sin(tm), 0], "disk", 0.85, [[0, 3]]);
+  }
+  let rad = 0;
+  for (const f of faces) for (const q of f.pts) rad = Math.max(rad, Math.hypot(q[0], q[1], q[2]));
+  g._mesh = { seg, faces, rad, verts: N * (seg + 1) * 4 + 2 * N };
+  return g._mesh;
+}
+
+// Project the mesh with rotation matrix R (painter's algorithm + back-face culling).
+// opts.body / opts.bottom: "off" | "solid" | "mesh" | "wire". opts.palette: "screen" (contrasting bottom) or "print" (all wood).
+function mug3D(g, R, seg = 28, opts = {}) {
+  const mesh = mugMesh(g, seg);
+  const mode = { body: opts.body || "solid", bottom: opts.bottom || "solid" };
+  const screen = opts.palette !== "print";
+  let L = [-0.45, 0.55, 0.7]; const lm = Math.hypot(...L); L = L.map(v => v / lm);
+  const tf = q => [R[0][0]*q[0] + R[0][1]*q[1] + R[0][2]*q[2], R[1][0]*q[0] + R[1][1]*q[1] + R[1][2]*q[2], R[2][0]*q[0] + R[2][1]*q[1] + R[2][2]*q[2]];
+  const COL = { outer: [204, 148, 92], inner: [168, 117, 71], rim: [230, 189, 133], disk: screen ? [63, 143, 176] : [153, 107, 66] };
+  const SEAM = { body: "rgb(77,46,23)", bottom: screen ? "rgb(10,48,66)" : "rgb(77,46,23)" };
+  const MESH = { body: "rgb(60,34,16)", bottom: screen ? "rgb(8,40,56)" : "rgb(60,34,16)" };
+  const items = [];
+  let faces = 0;
+  for (const f of mesh.faces) {
+    const part = f.kind === "disk" ? "bottom" : "body", m = mode[part];
+    if (m === "off") continue;
+    faces++;
+    const v = f.pts.map(tf), n = tf(f.n), vis = n[2] > 1e-6;
+    const pts = v.map(q => [q[0], q[1]]), depth = v.reduce((s, q) => s + q[2], 0) / v.length;
+    if (m === "wire") { items.push({ pts, depth, wire: true, part, vis }); continue; }
+    if (!vis) continue;
+    const k = f.tone * (0.42 + 0.68 * Math.max(0, n[0] * L[0] + n[1] * L[1] + n[2] * L[2]));
+    const fill = `rgb(${COL[f.kind].map(c => Math.round(Math.min(255, c * k))).join(",")})`;
+    items.push({ pts, depth, fill, part, edges: m === "mesh" ? [] : f.edges, seam: SEAM[part], meshEdge: m === "mesh" ? MESH[part] : null });
+  }
+  items.sort((a, b) => a.depth - b.depth);
+  const r = mesh.rad;
+  const verts = (mode.body !== "off" ? g.N * (seg + 1) * 4 : 0) + (mode.bottom !== "off" ? 2 * g.N : 0);
+  return { items, polys: items.filter(o => !o.wire), stats: { faces, verts }, bounds: { x0: -r, x1: r, y0: -r, y1: r } };
+}
+// Fit the model into a box (x, y, w, h in the SVG's units). Line widths given in points of a 1-unit-per-inch page.
+function mugSvg(m, box, lineScale = 1, _unused, tight = false) {
+  let b = m.bounds;
+  if (tight) {   // fit to the drawn outline (used on the printed sheet)
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const o of m.items) for (const [x, y] of o.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    b = { x0, x1, y0, y1 };
+  }
+  const sc = Math.min(box.w / (b.x1 - b.x0), box.h / (b.y1 - b.y0));
+  const ox = box.x + (box.w - (b.x1 - b.x0) * sc) / 2 - b.x0 * sc;
+  const oy = box.y + (box.h - (b.y1 - b.y0) * sc) / 2 + b.y1 * sc;
+  const tr = ([x, y]) => [ox + x * sc, oy - y * sc];
+  const f3 = v => v.toFixed(3);
+  const path = (pts, close) => pts.map((q, i) => { const [x, y] = tr(q); return `${i ? "L" : "M"}${f3(x)} ${f3(y)}`; }).join("") + (close ? "Z" : "");
+  const sw = w => (w * PT * lineScale).toFixed(4);
+  let s = "";
+  for (const o of m.items) {
+    if (o.wire) {
+      s += `<path d="${path(o.pts, true)}" class="w-${o.part}" fill="none" stroke-opacity="${o.vis ? 0.95 : 0.3}" stroke-width="${sw(o.vis ? 0.5 : 0.3)}" stroke-linejoin="round"/>`;
+    } else if (o.meshEdge) {
+      s += `<path d="${path(o.pts, true)}" fill="${o.fill}" stroke="${o.meshEdge}" stroke-width="${sw(0.3)}" stroke-linejoin="round"/>`;
+    } else {
+      s += `<path d="${path(o.pts, true)}" fill="${o.fill}" stroke="${o.fill}" stroke-width="${sw(0.35)}"/>`;
+      if (o.edges.length) {
+        const d = o.edges.map(([a, b2]) => path([o.pts[a], o.pts[b2]], false)).join("");
+        s += `<path d="${d}" fill="none" stroke="${o.seam}" stroke-width="${sw(0.6)}" stroke-linecap="round"/>`;
+      }
+    }
+  }
+  return { svg: s, scale: sc };
+}
+
+// Shrink factor rounded DOWN to a whole 5% step (95%, 90%, ...), so the drawing still fits.
+const step5 = k => Math.max(0.05, Math.floor(k * 20 + 1e-9) / 20);
+
+// ---------------------------------------------------------------- printable pages
+function buildPages(g) {
+  const p = g.p, F = fmtFactory(p.units), { W, H } = paperSize(p), pages = [];
+
+  // ---- Sheet 1: full template
+  {
+    let s = "";
+    s += T_(0.6, 0.72, `${p.name} - Stave Template (cut ${g.N} identical pieces)`, { size: 15, bold: true });
+    s += T_(0.6, 0.98, "PRINT AT 100% / ACTUAL SIZE (no 'fit to page'). Check the 1 in square before cutting.", { size: 9 });
+    const what = p.measure === "inside" ? "inside" : "outside";
+    s += T_(0.6, 1.16, g.bucket
+      ? `Bucket shape (${what} dia): height ${F.dim(p.H)}, top ${F.dim(p.dTop)}, bottom ${F.dim(p.dBot)}, straight sides, wall ${F.dim(g.T)}.`
+      : `Finished mug (${what} dia): height ${F.dim(p.H)}, top ${F.dim(p.dTop)}, middle ${F.dim(p.dMid)}, bottom ${F.dim(p.dBot)}, wall ${F.dim(g.T)}.`, { size: 9 });
+
+    const needScale = g.bucket && g.L > H - 0.5 - 1.95;
+    const yTop = needScale ? 2.2 : 1.95;
+    const k1 = needScale ? step5((H - 0.5 - yTop) / g.L) : 1;   // bucket: shrink A and B to fit the sheet
+    const kL = k1 * g.L, cx = 1.05 + k1 * g.wMax / 2, ym = yTop + k1 * g.up.len;
+    if (k1 < 1) {
+      s += `<rect x="0.6" y="1.3" width="${(W - 1.2).toFixed(3)}" height="0.27" fill="#fde8e4"/>`;
+      s += T_(0.68, 1.48, `A and B are drawn at ${Math.round(k1 * 100)}% to fit the paper. NOT actual size: use the dimensions.`, { size: 7.5, bold: true, fill: "#a1260d" });
+    }
+    s += T_(cx, yTop - 0.42, "A. FACE (outside)", { size: 9, bold: true, anchor: "middle" });
+    s += T_(cx, yTop - 0.28, k1 < 1 ? `cut ${g.N} - scaled ${Math.round(k1 * 100)}%` : `cut ${g.N}`, { size: 8, anchor: "middle" });
+    s += faceSvg(g, cx, yTop, { w: 1.2, k: k1 });
+    s += dimH(cx - k1 * g.wTop / 2, cx + k1 * g.wTop / 2, yTop - 0.08, F.len(g.wTop, false));
+    s += dimH(cx - k1 * g.wMid / 2, cx + k1 * g.wMid / 2, ym - 0.08, F.len(g.wMid, false));
+    s += dimH(cx - k1 * g.wBot / 2, cx + k1 * g.wBot / 2, yTop + kL + 0.2, F.len(g.wBot, false));
+    s += Ln(cx - 0.75, ym, cx + 0.75, ym, 0.3, [2, 2]);
+    s += T_(cx, yTop + 0.42, "TOP", { size: 8, bold: true, anchor: "middle" });
+    s += T_(cx, yTop + kL - 0.25, "BOTTOM", { size: 8, bold: true, anchor: "middle" });
+    const xl = cx - k1 * g.wMax / 2 - 0.3;
+    s += Ln(xl, yTop, xl, yTop + kL, 0.4) + Ln(xl, yTop, xl - 0.03, yTop + 0.06, 0.4) + Ln(xl, yTop, xl + 0.03, yTop + 0.06, 0.4)
+       + Ln(xl, yTop + kL, xl - 0.03, yTop + kL - 0.06, 0.4) + Ln(xl, yTop + kL, xl + 0.03, yTop + kL - 0.06, 0.4);
+    s += T_(xl - 0.07, yTop + kL / 2, F.len(g.L), { size: 7, anchor: "middle", rotate: -90 });
+    // symmetric barrel: each long edge of the face outline is an arc (chord = stave length, bulge = half the width change)
+    const edgeArc = g.symArc ? (() => {
+      const arc = (wm, we) => { const e = Math.abs(wm - we) / 2; return { e, R: (g.L * g.L / 4 + e * e) / (2 * e) }; };
+      const o = arc(g.wMid, g.wBot), i = arc(g.width(0, true), g.width(-g.lo.len, true));
+      return { R: o.R, e: o.e, Ri: i.R, ei: i.e };
+    })() : null;
+    if (edgeArc) s += T_(cx + k1 * g.wMax / 2 + 0.13, ym + 1.1, `edge arc R ${F.len(edgeArc.R)}, bulge ${F.len(edgeArc.e)}`, { size: 6.5, anchor: "middle", rotate: -90 });
+
+    // B. side view, outside faces left, true height, middle aligned with A
+    const bx = cx + k1 * g.wMax / 2 + 0.75, n = 160, out = [], inn = [];
+    let minU = Infinity;
+    for (let i = 0; i <= n; i++) { const z = -g.h + 2 * g.h * i / n; minU = Math.min(minU, -g.r(z)); }
+    for (let i = 0; i <= n; i++) {
+      const z = -g.h + 2 * g.h * i / n, uo = -g.r(z) - minU;
+      out.push([bx + k1 * uo, ym - k1 * z]);
+      inn.push([bx + k1 * (uo + g.T / g.cosA(z)), ym - k1 * z]);
+    }
+    const bw = Math.max(...inn.map(q => q[0])) - bx;
+    s += Poly(out.concat(inn.reverse()), 1.2);
+    if (g.symArc) s += T_(bx - 0.1, ym - 0.9, `arc R ${F.len(g.up.R)}  (dia ${F.len(2 * g.up.R)})`, { size: 6.5, anchor: "middle", rotate: -90 });
+    s += Ln(bx - 0.15, ym, bx + bw + 0.15, ym, 0.3, [2, 2]);
+    s += T_(bx + bw / 2, yTop - 0.42, "B. SIDE (edge view)", { size: 9, bold: true, anchor: "middle" });
+    s += T_(bx + bw / 2, yTop - 0.28, k1 < 1 ? `scaled ${Math.round(k1 * 100)}%` : "outside faces left", { size: 8, anchor: "middle" });
+    s += T_(out[n][0], ym - k1 * g.h - 0.08, "TOP", { size: 7, bold: true });
+    s += T_(out[0][0], ym + k1 * g.h + 0.18, "BOTTOM", { size: 7, bold: true });
+
+    // right column
+    const rx = Math.max(W - 2.75, bx + bw + 0.45);
+    let y = yTop - 0.42;
+    s += T_(rx, y, "C. CROSS-SECTION (middle)", { size: 9, bold: true });
+    const wo = g.wMid, wi = g.width(0, true), ccx = rx + Math.max(wo, 1.2) / 2 + 0.05, ccy = y + 0.45;
+    s += T_(ccx, ccy - 0.07, `outside ${F.len(wo)}`, { size: 7, anchor: "middle" });
+    s += Poly([[ccx - wo / 2, ccy], [ccx + wo / 2, ccy], [ccx + wi / 2, ccy + g.T], [ccx - wi / 2, ccy + g.T]], 1.2);
+    y = ccy + g.T + 0.16;
+    s += T_(ccx, y, `inside ${F.len(wi)}`, { size: 7, anchor: "middle" });
+    s += T_(rx, y + 0.2, `Edge bevel ${g.bevel.toFixed(2)} deg each side (saw tilt ${g.bevel.toFixed(2)} deg).`, { size: 7 });
+    if (g.bucket && g.lean > 0.01) s += T_(rx, y + 0.35, `Compound bevel: the staves lean ${g.lean.toFixed(2)} deg.`, { size: 7 });
+    y += g.bucket && g.lean > 0.01 ? 0.65 : 0.5;
+    s += T_(rx, y, "B. SIDE details", { size: 9, bold: true });
+    const sideLines = [`wall ${F.dim(g.T)}`];
+    if (g.bucket) sideLines.push(`straight stave, leans ${g.lean.toFixed(2)} deg from vertical`,
+      `cut both ends ${g.lean.toFixed(2)} deg off square so they sit level`);
+    else if (g.symArc) sideLines.push(
+      `symmetric curve: one arc from end to end${g.up.b < 0 ? " (curving inward)" : ""}`,
+      `arc radius ${F.len(g.up.R)} (diameter ${F.len(2 * g.up.R)}), outside face`,
+      `bend radius ${F.len(g.bendIn)} (diameter ${F.len(2 * g.bendIn)}), inside face`,
+      `bulge ${F.len(Math.abs(g.up.b))} at the middle`);
+    else for (const [nm, hs] of [["upper", g.up], ["lower", g.lo]])
+      sideLines.push(hs.b ? `${nm} curve radius ${F.len(hs.R)}, bulge ${F.len(Math.abs(hs.b))}${hs.b < 0 ? " (inward)" : ""}` : `${nm} half straight`);
+    sideLines.push(g.bucket ? `blank thickness ${F.len(g.blank)}` : `blank thickness for a solid-cut stave ${F.len(g.blank)}`);
+    if (!g.bucket) sideLines.push("ends cut square to the mug's axis");
+    sideLines.forEach((t, i) => { s += T_(rx, y + 0.17 + i * 0.15, t, { size: 7 }); });
+    y += 0.17 + sideLines.length * 0.15 + 0.25;
+
+    if (edgeArc) {
+      s += T_(rx, y, "A. FACE edge curve", { size: 9, bold: true });
+      [
+        "each long edge of outline A is one arc:",
+        `outside edge: radius ${F.len(edgeArc.R)} (diameter ${F.len(2 * edgeArc.R)})`,
+        `outside edge bulge ${F.len(edgeArc.e)} over a ${F.len(g.L)} chord`,
+        `inside edge (dashed): radius ${F.len(edgeArc.Ri)}, bulge ${F.len(edgeArc.ei)}`,
+      ].forEach((t, i) => { s += T_(rx, y + 0.17 + i * 0.15, t, { size: 7 }); });
+      y += 0.17 + 4 * 0.15 + 0.25;
+    }
+    // 1 inch calibration square
+    s += Poly([[rx, y], [rx + 1, y], [rx + 1, y + 1], [rx, y + 1]], 0.8);
+    s += T_(rx + 0.5, y + 0.55, "1 in x 1 in", { size: 8, anchor: "middle" });
+    s += T_(rx + 0.5, y + 1.17, "must measure exactly 1 in", { size: 7, anchor: "middle" });
+    if (p.units === "mm") s += Ln(rx, y + 1.32, rx + 50 / MM, y + 1.32, 0.8) + T_(rx + 25 / MM, y + 1.46, "50 mm", { size: 7, anchor: "middle" });
+    pages.push({ svg: svgPage(W, H, s), cap: "Sheet 1: stave template, side view, cross-section" });
+  }
+
+  // ---- Faces sheets: as many outlines as fit
+  const gx = 0.12, gy = 0.08, mx = 0.3, warnings = [];
+  let top = 0.45;
+  const bottom = 0.25;
+  const fits = kk => Math.floor((W - 2 * mx + gx) / (kk * g.wMax + gx)) * Math.floor((H - top - bottom + gy) / (kk * g.L + gy));
+  let k2 = 1;
+  if (g.bucket && fits(1) < 1) {
+    top = 0.7;   // room for the "not actual size" banner
+    k2 = step5(Math.min((H - top - bottom) / g.L, (W - 2 * mx) / g.wMax));
+    warnings.push(`The pieces (${F.len(g.L)} long) don't fit on ${paperSize(p).name} paper at actual size, so one piece is drawn at ${Math.round(k2 * 100)}% with its true dimensions written on it. Mark all ${g.N} pieces on the wood from those dimensions or the width table, not by tracing.`);
+  }
+  const scaled = k2 < 1;   // scaled: a single reference piece is enough
+  const cols = scaled ? 1 : Math.floor((W - 2 * mx + gx) / (k2 * g.wMax + gx));
+  const rows = scaled ? 1 : Math.floor((H - top - bottom + gy) / (k2 * g.L + gy));
+  const per = cols * rows;
+  if (per < 1) {
+    warnings.push(`A stave (${F.len(g.L)} long) is too long to fit on ${paperSize(p).name} paper, so the cut-out sheet was left out. Use outline A on sheet 1 if it fits, or print on larger paper.`);
+  } else {
+    const nPages = scaled ? 1 : Math.ceil(g.N / per), total = nPages * per;
+    const pw = k2 * g.wMax, blockW = cols * pw + (cols - 1) * gx, x0 = (W - blockW) / 2 + pw / 2;
+    for (let pg = 0; pg < nPages; pg++) {
+      let s = scaled
+        ? T_(0.3, 0.33, `${p.name} - A. FACE, one reference piece. Make ${g.N} like it. Solid = cut, dashed = inside of bevel.`, { size: 7.5 })
+        : T_(0.3, 0.33, `${p.name} - A. FACE outlines, ${per} per sheet (${g.N} needed). Print at 100%. Solid = cut, dashed = inside of bevel.`, { size: 7.5 });
+      if (scaled) {
+        s += `<rect x="0.3" y="0.42" width="${(W - 0.6).toFixed(3)}" height="0.22" fill="#fde8e4"/>`;
+        s += T_(0.38, 0.57, `SCALED TO ${Math.round(k2 * 100)}% - NOT actual size. True size: length ${F.len(g.L)}, top ${F.len(g.wTop)}, bottom ${F.len(g.wBot)}.`, { size: 7.5, bold: true, fill: "#a1260d" });
+      }
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const num = pg * per + r * cols + c + 1;
+        if (num > total) continue;
+        s += faceSvg(g, x0 + c * (pw + gx), top + r * (k2 * g.L + gy),
+          scaled ? { topLabel: true, number: `x ${g.N}`, w: 1, k: k2, dims: true, F }
+                 : { topLabel: true, number: num, spare: num > g.N, w: 1 });
+      }
+      pages.push({ svg: svgPage(W, H, s), cap: scaled
+        ? `Sheet ${pages.length + 1}: one reference piece, scaled ${Math.round(k2 * 100)}%`
+        : `Sheet ${pages.length + 1}: ${per} cut-out outlines${nPages > 1 ? ` (${pg + 1} of ${nPages})` : ""}` });
+    }
+  }
+  if (!g.bucket && g.L + 2.4 > H) warnings.push("Outline A on sheet 1 runs past the bottom of the paper at this height.");
+
+  // ---- Bottom disk sheet: drawing (actual size when it fits) and every dimension needed to make it, on one page.
+  // The walls lean where the disk sits, so the disk has a larger and a smaller face and a bevelled edge
+  // that lies flat against the groove floor (which runs parallel to the wall).
+  {
+    const N = g.N, HALF = Math.PI / N, gd = g.T / 2;
+    const clr = p.units === "mm" ? 1 / MM : 1 / 32;              // edge clearance for wood movement
+    const zLo = -g.h + p.bt, zHi = -g.h + p.bt + p.tb;           // underside and top of the disk
+    const groove = z => g.ri(z) + gd / g.cosA(z);                 // center to groove floor, at height z
+    const gTop = groove(zHi), gBot = groove(zLo);                 // exact groove sizes (center to side)
+    const aTop = gTop - clr, aBot = gBot - clr;                   // cut sizes
+    const bevel = Math.atan(Math.abs(aTop - aBot) / p.tb) * 180 / Math.PI;
+    const square = bevel < 0.05;
+    const topBig = aTop >= aBot;
+    const aBig = Math.max(aTop, aBot), aSmall = Math.min(aTop, aBot);
+    const bigName = topBig ? "top" : "bottom", smallName = topBig ? "bottom" : "top";
+    const R = a => a / Math.cos(HALF), S = a => 2 * a * Math.tan(HALF);
+    const cornersAt = a => Array.from({ length: N }, (_, k) => {    // corner 1 = left end of the bottom side, counterclockwise
+      const th = -Math.PI / 2 - HALF + 2 * Math.PI * k / N, r = R(a);
+      return [r * Math.cos(th), r * Math.sin(th)];
+    });
+    const widthOf = c => Math.max(...c.map(q => q[0])) - Math.min(...c.map(q => q[0]));
+    const heightOf = c => Math.max(...c.map(q => q[1])) - Math.min(...c.map(q => q[1]));
+    const tilt = `${bevel.toFixed(2)} deg`;
+    const odd = N % 2 === 1;
+    const cT = cornersAt(aTop), cB = cornersAt(aBot);
+
+    // ---- page zones
+    const leftW = W - 1.2;
+    const zoneTop = 1.75, zoneBot = H - 0.5;
+    const sideRoom = 1.4 + p.tb;
+    const drawH = zoneBot - zoneTop - sideRoom - 0.5;
+    const kdRaw = Math.min(1, (leftW - 0.3) / (2 * R(aBig)), drawH / (2 * R(aBig)));
+    const kd = kdRaw < 1 ? step5(kdRaw) : 1;
+    const cx = 0.6 + leftW / 2, cy = zoneTop + 0.5 + kd * R(aBig);
+    const toPage = ([x, y]) => [cx + kd * x, cy - kd * y];
+
+    // ---- header
+    let s = T_(0.6, 0.72, `${p.name} - Bottom Disk (cut 1)`, { size: 15, bold: true });
+    s += T_(0.6, 0.98, kd < 1 ? "Drawn smaller than actual size: use the dimensions on this sheet."
+      : `PRINT AT 100% / ACTUAL SIZE (check the 1 in square on sheet 1), then trace the solid outline onto the ${square ? "board" : bigName.toUpperCase() + " face"}.`, { size: 9 });
+    s += T_(0.6, 1.16, square
+      ? `${N}-sided disk, ${F.dim(p.tb)} thick, square edges. All sizes are cut sizes, ${F.dim(clr)} smaller than the groove all round.`
+      : `${N}-sided disk, ${F.dim(p.tb)} thick. The walls lean here, so the ${bigName} face is larger and every edge is bevelled ${tilt}. Cut sizes shown.`, { size: 9 });
+    if (kd < 1) {
+      s += `<rect x="0.6" y="1.28" width="${(W - 1.2).toFixed(3)}" height="0.27" fill="#fde8e4"/>`;
+      s += T_(0.68, 1.46, `SCALED TO ${Math.round(kd * 100)}% - NOT actual size. Mark the wood from the dimensions on this sheet.`, { size: 7.5, bold: true, fill: "#a1260d" });
+    }
+
+    // ---- top view (left): larger face solid = cut line, smaller face dashed
+    const big = cornersAt(aBig).map(toPage), small = cornersAt(aSmall).map(toPage);
+    s += T_(0.6, zoneTop, "TOP VIEW", { size: 8, bold: true });
+    s += T_(0.6, zoneTop + 0.15, square ? "solid = cut line" : `solid = ${bigName} face (larger, cut line)   dashed = ${smallName} face`, { size: 6.5 });
+    s += Poly(big, 1.3, true, null, "rgb(250,240,226)");
+    if (!square) s += Poly(small, 0.6, true, [4, 2]);
+    s += Ln(cx - 0.15, cy, cx + 0.15, cy, 0.4) + Ln(cx, cy - 0.15, cx, cy + 0.15, 0.4);
+    const by = cy + kd * aBig;
+    s += dimH(big[0][0], big[1][0], by + 0.22, `s = ${F.len(S(aBig))}`);
+    // measurements written along the dotted lines: a = center to the middle of a side, r = center to a corner
+    const both = (vTop, vBot) => square ? F.len(vTop) : `top ${F.len(vTop)} / bottom ${F.len(vBot)}`;
+    s += Ln(cx, cy, cx, by, 0.4, [2, 2]);
+    s += T_(cx - 0.05, (cy + by) / 2, `a: ${both(aTop, aBot)}`, { size: 7, bold: true, anchor: "middle", rotate: -90 });
+    const ci = big.reduce((b, q, i) => (Math.atan2(cy - q[1], q[0] - cx) - Math.PI / 4) ** 2 < (Math.atan2(cy - big[b][1], big[b][0] - cx) - Math.PI / 4) ** 2 ? i : b, 0);
+    s += Ln(cx, cy, big[ci][0], big[ci][1], 0.4, [2, 2]);
+    {
+      const dx = big[ci][0] - cx, dy = big[ci][1] - cy, len = Math.hypot(dx, dy) || 1;
+      const mx = cx + dx / 2 + dy / len * 0.05, my = cy + dy / 2 - dx / len * 0.05;
+      s += T_(mx, my, `r: ${both(R(aTop), R(aBot))}`, { size: 7, bold: true, anchor: "middle", rotate: Math.atan2(dy, dx) * 180 / Math.PI });
+    }
+    big.forEach(([x, y], k) => {
+      const dx = x - cx, dy = y - cy, m = Math.hypot(dx, dy) || 1;
+      s += T_(x + dx / m * 0.13, y + dy / m * 0.13 + 0.03, String(k + 1), { size: 6.5, bold: true, anchor: "middle", fill: "#a1260d" });
+    });
+
+    // ---- side view (left, under the top view), as it sits in the mug: top face up
+    {
+      const sx = (c, side) => cx + kd * (side < 0 ? Math.min(...c.map(q => q[0])) : Math.max(...c.map(q => q[0])));
+      const sy0 = by + 0.75, sy1 = sy0 + kd * p.tb;
+      s += T_(0.6, sy0 - 0.2, "SIDE VIEW (as it sits in the mug, top face up)", { size: 8, bold: true });
+      s += Poly([[sx(cT, -1), sy0], [sx(cT, 1), sy0], [sx(cB, 1), sy1], [sx(cB, -1), sy1]], 1.3, true, null, "rgb(232,212,186)");
+      for (let k = 0; k < N; k++) if (cT[k][1] < -1e-6 && Math.abs(cT[k][0]) < R(aTop) - 1e-4)
+        s += Ln(cx + kd * cT[k][0], sy0, cx + kd * cB[k][0], sy1, 0.5);
+      s += T_(cx, sy0 - 0.04, `top face ${F.len(widthOf(cT))} wide`, { size: 6.5, anchor: "middle" });
+      s += dimH(sx(cB, -1), sx(cB, 1), sy1 + 0.22, `bottom face ${F.len(widthOf(cB))} wide`);
+      s += T_(cx, sy1 + 0.42, `thickness ${F.len(p.tb)}${square ? ", edges square" : `, edge bevel ${tilt} (saw tilt)`}`, { size: 7, anchor: "middle" });
+    }
+
+    if (kd < 1) warnings.push(`The bottom disk is too big to draw at actual size on ${paperSize(p).name} paper, so it is drawn at ${Math.round(kd * 100)}% with its true dimensions listed.`);
+    pages.push({ svg: svgPage(W, H, s), cap: `Sheet ${pages.length + 1}: bottom disk and its dimensions${kd < 1 ? `, scaled ${Math.round(kd * 100)}%` : ", actual size"}` });
+  }
+
+  // ---- 3D sheet
+  {
+    let s = T_(0.6, 0.72, `${p.name} - Finished Mug`, { size: 15, bold: true });
+    s += T_(0.6, 0.98, `${g.N} ${g.bucket ? "straight " : ""}staves glued edge to edge, corners sanded round, bottom disk set in a groove. Not to scale.`, { size: 9 });
+    const m = mug3D(g, viewMatrix(0.27, 0.42), 28, { palette: "print" });
+    s += mugSvg(m, { x: 0.6, y: 1.25, w: W - 1.2, h: H * 0.5 }, 1, "solid", true).svg;
+    let y = 1.25 + H * 0.5 + 0.5;
+    s += T_(0.6, y, "Specifications", { size: 10, bold: true });
+    specRows(g, F).forEach(([k, v], i) => { s += T_(0.6, y + 0.25 + i * 0.19, k, { size: 8 }) + T_(3.6, y + 0.25 + i * 0.19, v, { size: 8, anchor: "end" }); });
+    // top view
+    const tcx = W - 1.9, tcy = y + 1.25, rad = 1.2, sc = rad / (Math.max(g.rM, g.rT, g.rB) / Math.cos(Math.PI / g.N));
+    s += T_(tcx, y, g.bucket ? `Top view (${g.N} staves at mid-height)` : `Top view (${g.N} staves at the widest point)`, { size: 9, bold: true, anchor: "middle" });
+    for (let k = 0; k < g.N; k++) {
+      const HALF = Math.PI / g.N, t0 = 2 * Math.PI * k / g.N - HALF - Math.PI / 2, t1 = t0 + 2 * HALF;
+      const ro = g.rM / Math.cos(HALF) * sc, rI = g.ri(0) / Math.cos(HALF) * sc;
+      const pts = [[t0, ro], [t1, ro], [t1, rI], [t0, rI]].map(([t, r]) => [tcx + r * Math.cos(t), tcy + r * Math.sin(t)]);
+      s += Poly(pts, 0.6, true, null, k % 2 ? "rgb(196,150,100)" : "rgb(216,170,118)", "rgb(77,46,23)");
+    }
+    s += T_(tcx, tcy + rad + 0.3, g.bucket ? `${g.N} staves, bevel ${g.bevel.toFixed(2)} deg per edge (compound)` : `${g.N} x ${(2 * g.bevel).toFixed(2)} deg = 360 deg, bevel ${g.bevel.toFixed(2)} deg per edge`, { size: 7, anchor: "middle" });
+    pages.push({ svg: svgPage(W, H, s), cap: `Sheet ${pages.length + 1}: 3D view and specifications` });
+  }
+  return { pages, warnings };
+}
+
+function specRows(g, F) {
+  const p = g.p, mlTot = g.vol * 16.387064, oz = g.vol / 1.8046875;
+  return [
+    ["Pieces (staves)", `${g.N}`],
+    ["Height", F.dim(p.H)],
+    ["Top dia, outside / inside", `${F.len(2 * g.rT)} / ${F.len(2 * g.ri(g.h))}`],
+    [g.bucket ? "Mid-height dia, outside / inside" : "Middle dia, outside / inside", `${F.len(2 * g.rM)} / ${F.len(2 * g.ri(0))}`],
+    ...(g.bucket ? [["Stave lean from vertical", `${g.lean.toFixed(2)} deg`]] : []),
+    ["Bottom dia, outside / inside", `${F.len(2 * g.rB)} / ${F.len(2 * g.ri(-g.h))}`],
+    ["Wall thickness", F.dim(g.T)],
+    ...(g.symArc ? [
+      ["Stave arc, outside: radius / diameter", `${F.len(g.up.R)} / ${F.len(2 * g.up.R)}`],
+      ["Bend radius, inside face", `${F.len(g.bendIn)}`],
+    ] : []),
+    ["Bottom thickness", F.dim(p.tb)],
+    ["Edge bevel (saw tilt)", `${g.bevel.toFixed(2)} deg${g.bucket && g.lean > 0.01 ? " (compound)" : ""}`],
+    ["Capacity to the rim", p.units === "mm" ? `${Math.round(mlTot)} ml (${oz.toFixed(1)} US fl oz)` : `${oz.toFixed(1)} US fl oz (${Math.round(mlTot)} ml)`],
+  ];
+}
+
+// ---------------------------------------------------------------- render
+function render() {
+  const p = readInputs();
+  $("midRow").hidden = p.shape === "bucket";
+  $("botSameRow").hidden = p.shape === "bucket";
+  $("dBot").disabled = p.botSame;
+  if (p.botSame) $("dBot").value = $("dTop").value;
+  document.querySelectorAll(".u").forEach(e => { e.textContent = `(${p.units})`; });
+  const g = geometry(p);
+  const W = $("warnings");
+  W.innerHTML = "";
+  const warn = t => { const d = document.createElement("div"); d.className = "warn"; d.textContent = t; W.appendChild(d); };
+  if (g.errors.length) {
+    g.errors.forEach(warn);
+    current = null;
+    $("printBtn").disabled = true;
+    return;
+  }
+  $("printBtn").disabled = false;
+  current = g;
+  const F = fmtFactory(p.units);
+  $("resTitle").textContent = `${p.name}: cut list`;
+  $("resSub").textContent = `${g.N} identical staves`;
+  const cards = [
+    [F.len(g.L), g.bucket ? "stave length (along the slope)" : "stave length (along the curve)"],
+    [F.len(g.wTop), "face width at the top"],
+    ...(g.bucket ? [] : [[F.len(g.wMid), "face width at the middle"]]),
+    [F.len(g.wBot), "face width at the bottom"],
+    [`${g.bevel.toFixed(2)}°`, "bevel on each long edge"],
+    ...(g.bucket ? [[`${g.lean.toFixed(2)}°`, "stave lean (end cut angle)"]] : []),
+    [F.len(g.blank), g.bucket ? "blank thickness" : "blank thickness (solid-cut)"],
+  ];
+  $("cutlist").innerHTML = cards.map(([v, k]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  $("specs").innerHTML = specRows(g, F).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("");
+  draw3D();
+
+  const { pages, warnings } = buildPages(g);
+  warnings.forEach(warn);
+  const { W: pw, H: ph, name } = paperSize(p);
+  $("page-size").textContent = `@page { size: ${name === "A4" ? "A4" : "letter"} portrait; margin: 0; } @media print { .page { width: ${pw}in; height: ${ph}in; } }`;
+  $("pages").innerHTML = pages.map(pg => `<div class="page-wrap"><div class="page">${pg.svg}</div><div class="page-cap">${esc(pg.cap)}</div></div>`).join("");
+  saveState();
+}
+
+function draw3D() {
+  if (!current) return;
+  if (!viewR) viewR = DEFAULT_VIEW();
+  const m = mug3D(current, viewR, 28, { body: partMode.body, bottom: partMode.bottom });
+  const box = { x: 0.2, y: 0.2, w: 5.6, h: 5.6 };
+  const { svg } = mugSvg(m, box, 1.6);
+  $("view3d").innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6 6" role="img" aria-label="3D view of the mug">${svg}</svg>`;
+  $("hint3d").textContent = partMode.body === "solid" && partMode.bottom === "solid"
+    ? "Drag in any direction to spin the mug freely (arrow keys work too). Double-click or Reset view to go back."
+    : `Drag in any direction to spin the mug. Mesh: ${m.stats.faces.toLocaleString()} faces, ${m.stats.verts.toLocaleString()} vertices (${current.N} staves x 28 segments, inside and outside, rims and bottom disk).`;
+}
+const partMode = { body: "solid", bottom: "solid" };
+document.querySelectorAll("[data-part]").forEach(b => b.addEventListener("click", () => {
+  partMode[b.dataset.part] = b.dataset.mode;
+  document.querySelectorAll(`[data-part="${b.dataset.part}"]`).forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+  draw3D();
+}));
+
+// ---------------------------------------------------------------- events
+let lastUnits = units();
+function convertFields(to) {
+  if (to === lastUnits) return;
+  const toMm = to === "mm", k = toMm ? MM : 1 / MM;
+  for (const f of LEN_FIELDS) {
+    const v = parseFloat($(f).value);
+    if (!isNaN(v)) $(f).value = +(v * k).toFixed(toMm ? 2 : 4);
+  }
+  lastUnits = to;
+}
+$("form").addEventListener("input", render);
+$("form").addEventListener("change", e => {
+  if (e.target.name === "units") convertFields(e.target.value);
+  render();
+});
+$("form").addEventListener("submit", e => e.preventDefault());
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+  const s = Object.assign({}, PRESETS[b.dataset.preset], { paper: $("paper").value });
+  const keepMm = units() === "mm";
+  writeInputs(Object.assign(s, keepMm ? { units: "mm" } : {}));
+  render();
+}));
+$("printBtn").addEventListener("click", () => window.print());
+
+// Trackball: every drag rotates about the screen axes, so the mug can turn any way, without limit.
+const v3 = $("view3d");
+let drag = null, raf = 0;
+function spin(ax, ay) {   // ax: about the screen's horizontal axis, ay: about its vertical axis (radians)
+  if (!viewR) viewR = DEFAULT_VIEW();
+  viewR = orthonormalize(matMul(matMul(rotX(ax), rotY(ay)), viewR));
+  if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw3D(); });
+}
+v3.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY }; v3.setPointerCapture(e.pointerId); v3.focus({ preventScroll: true }); });
+v3.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const k = 2.6 / Math.max(200, v3.clientWidth);   // a drag across the view turns ~150 degrees
+  spin((e.clientY - drag.y) * k, (e.clientX - drag.x) * k);
+  drag = { x: e.clientX, y: e.clientY };
+});
+const end = () => { drag = null; };
+v3.addEventListener("pointerup", end);
+v3.addEventListener("pointercancel", end);
+const resetView = () => { viewR = DEFAULT_VIEW(); draw3D(); };
+v3.addEventListener("dblclick", resetView);
+$("resetView").addEventListener("click", resetView);
+v3.addEventListener("keydown", e => {
+  const st = Math.PI / 18, map = { ArrowLeft: [0, -st], ArrowRight: [0, st], ArrowUp: [-st, 0], ArrowDown: [st, 0] };
+  if (map[e.key]) { e.preventDefault(); spin(...map[e.key]); }
+});
+
+loadState();
+render();
+})();
+</script>
+</body>
+</html>
